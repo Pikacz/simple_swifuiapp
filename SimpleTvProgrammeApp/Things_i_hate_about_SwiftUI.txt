@@ -1,0 +1,66 @@
+Things I hate about SwiftUI:
+* No backward compatibility
+  90% of apps does nothing complicated and even iPhone 6 should be able to handle them. Yet SwiftUI is available since iOS 13.
+  We can argue that "from business perspective no-one is using old devices" which is valid point. Supporting old devices
+  requires way more testing and more programming/architectural skills to not die under `if @available`.
+  On the other hand old devices are great for engineering. If app works smoothly on old phone you can assume that on newer devices
+  it would work great no matter what data user is handling. This could be used in following way:
+  * implement `slow` but simple algorithm
+  * run on older device, if everything is smooth then you are done and can implement next thing
+  Without that simple test you need to think "can i leave it as it is or should i write more complicated solution?"
+  
+  Then SwiftUI is not stable. Things work differently on iOS 16 and iOS 18 and relies on function chaining which makes `if @available`
+  hard to use.
+  
+  Compare it to Jetpack Compose that is compile time dependency and works even with Android 5
+  (from my experiments it works great for androids from 8 to 17)
+
+* I think that `ObservableObject` is naive
+  At least for iOS 16 if you have `ObservableObject` with two `@Published` then `@StateObject` would trigger re-render
+  on change of any of these `@Published` even if view is not directly using any of them!
+  Not only it create extreme coupling between View and ObservableObject but also this coupling is totally invisible.
+  To better illustrate the problem. The main reason to create `ObservableObject` is to share model between two views.
+  One view displays A, other A and B. With current behavior of `ObservableObject` first view pays performance penalty for existence of B…
+  Another problem is with maintenance. The longer you work with project the more dead code you have. This issue makes that dead code even more costly…
+  
+  Finally `ObservableObject` is meant to use with SwiftUI, integration with UIKit would be ugly. Due to all these minuses I prefer to rely on `CurrentValueSubject`
+  not `ObservableObject`. (Note that I'm not fan of Combine. By having full control of rendering loop you can create extremely simple and performant `State`
+  while Combine is fundamentally complicated)
+  
+* .aspectRatio(, contentMode: .fit) vs .aspectRatio(16/9, contentMode: .fill)
+  Why so simple thing as "deduce height from provided width" is made so complicated? Beside displaying Image (that have it's internal content mode) there is no point of contentMode…
+
+* lack of easy to use "on touch down"
+
+* API is ill defined and confusing
+
+  For example
+  ```
+  ZStack {
+      Color.red
+  }
+  .aspectRatio(16.0 / 9.0, contentMode: .fit)
+  .clipShape(RoundedRectangle(cornerRadius: 12.0))
+  ```
+  
+  works fine until you add image:
+  ```
+  ZStack {
+      Color.red
+      ServerImageView(serverImage: image)
+          .scaledToFill()
+  }
+  .aspectRatio(16.0 / 9.0, contentMode: .fit)
+  .clipShape(RoundedRectangle(cornerRadius: 12.0))
+  ```
+  
+  this would not work. You should write:
+  ```
+  Color.red
+      .aspectRatio(16.0 / 9.0, contentMode: .fit)
+      .overlay {
+          ServerImageView(serverImage: image)
+              .scaledToFill()
+      }
+      .clipShape(RoundedRectangle(cornerRadius: 12.0))
+  ```
